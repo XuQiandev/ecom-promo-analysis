@@ -38,3 +38,4 @@ df = con.execute(f"""
 """).df()
 
 print(df.to_string(index=False))
+df.to_csv("output/period_summary.csv", index=False)
