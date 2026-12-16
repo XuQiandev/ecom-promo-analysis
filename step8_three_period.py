@@ -1,4 +1,4 @@
-# step8_three_period.py —— 大促前 / 预热 / 大促 / 大促后 四段对比
+# step8_three_period.py —— 分段对比（含 11/8 结构跳变后的五段版本）
 import duckdb
 
 PATH = "data/raw/2019-Nov.csv"
@@ -15,7 +15,8 @@ df = con.execute(f"""
     agg AS (
         SELECT
             CASE
-                WHEN d <= '2019-11-13' THEN '1_大促前'
+                WHEN d <= '2019-11-07' THEN '0_早期'
+                WHEN d <= '2019-11-13' THEN '1_基线'
                 WHEN d  = '2019-11-14' THEN '2_预热'
                 WHEN d <= '2019-11-17' THEN '3_大促'
                 ELSE                        '4_大促后'
@@ -37,5 +38,6 @@ df = con.execute(f"""
     ORDER BY 期间
 """).df()
 
-print(df.to_string(index=False))
 df.to_csv("output/period_summary.csv", index=False)
+
+print(df.to_string(index=False))
