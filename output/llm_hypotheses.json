@@ -2,45 +2,38 @@
   "hypotheses": [
     {
       "id": 1,
-      "title": "预热日加购率飙升主要由新客驱动，老客加购率保持稳定",
-      "reasoning": "预热日加购率较基线+84.4%，可能是大促前新客被预热活动吸引，集中加购但尚未购买，导致加购率异常高而成交率低。",
-      "verify_sql": "SELECT 日期, 类型, SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END) AS 加购人数, SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END) AS 浏览人数, ROUND(SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END)*100.0/NULLIF(SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END),0),2) AS 加购率 FROM mart_daily WHERE 日期 IN ('2019-11-14','2019-11-01','2019-11-02','2019-11-03','2019-11-04','2019-11-05','2019-11-06','2019-11-07','2019-11-08','2019-11-09','2019-11-10','2019-11-11','2019-11-12','2019-11-13') GROUP BY 日期, 类型 ORDER BY 日期, 类型",
-      "expected_if_true": "预热日新客加购率显著高于大促前新客加购率（如超过20%），而老客加购率与基线老客加购率接近（差异小于10%）。"
+      "title": "大促后老客加购率下降导致整体加购率低于基线",
+      "reasoning": "大促后整体加购率15.57%略高于基线15.06%，但规则未标记异常，可能因老客加购率下降被新客上升抵消。大促后老客购买力透支，加购意愿降低。",
+      "verify_sql": "SELECT 类型, SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END) * 1.0 / NULLIF(SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END), 0) AS 加购率 FROM mart_daily WHERE 日期 BETWEEN '2019-11-08' AND '2019-11-13' GROUP BY 类型 UNION ALL SELECT 类型, SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END) * 1.0 / NULLIF(SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END), 0) FROM mart_daily WHERE 日期 BETWEEN '2019-11-18' AND '2019-11-28' GROUP BY 类型",
+      "expected_if_true": "大促后老客加购率显著低于基线老客加购率（如下降超过10%），而新客加购率持平或上升。"
     },
     {
       "id": 2,
-      "title": "大促期间加购率激增但成交率下降，是因为大量用户提前加购但延迟购买，购买行为集中在后续日期",
-      "reasoning": "大促加购率+232.8%而成交率-45.3%，整体转化却+82.1%，说明加购人数远超购买人数，可能存在加购后未立即购买，购买可能延迟到后续日期或大促后。",
-      "verify_sql": "WITH daily AS (SELECT 日期, SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END) AS 加购人数, SUM(CASE WHEN 事件='purchase' THEN 人数 ELSE 0 END) AS 购买人数 FROM mart_daily WHERE 日期 BETWEEN '2019-11-01' AND '2019-11-28' GROUP BY 日期) SELECT 日期, 加购人数, 购买人数, ROUND(购买人数*100.0/NULLIF(加购人数,0),2) AS 加购购买比 FROM daily ORDER BY 日期",
-      "expected_if_true": "大促期间（11/15-11/17）加购购买比显著低于基线（如低于30%），而大促后（11/18-11/28）加购购买比回升或购买人数相对加购人数比例提高，表明加购后购买存在延迟。"
+      "title": "大促后新客占比上升拉低整体转化率",
+      "reasoning": "大促后整体转化率7.89%高于基线7.14%，但若新客转化率低于老客，新客占比上升会拉低整体转化率。大促后新客可能因促销吸引而增加。",
+      "verify_sql": "SELECT 类型, SUM(CASE WHEN 事件='purchase' THEN 人数 ELSE 0 END) * 1.0 / NULLIF(SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END), 0) AS 转化率, SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END) AS 浏览人数 FROM mart_daily WHERE 日期 BETWEEN '2019-11-08' AND '2019-11-13' GROUP BY 类型 UNION ALL SELECT 类型, SUM(CASE WHEN 事件='purchase' THEN 人数 ELSE 0 END) * 1.0 / NULLIF(SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END), 0), SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END) FROM mart_daily WHERE 日期 BETWEEN '2019-11-18' AND '2019-11-28' GROUP BY 类型",
+      "expected_if_true": "大促后新客浏览人数占比高于基线，且新客转化率低于老客转化率。"
     },
     {
       "id": 3,
-      "title": "大促后加购率仍高于基线，是因为大促期间未购买的用户在后期继续加购或复购",
-      "reasoning": "大促后加购率+30.3%，成交率-23.8%，可能大促期间积累的加购用户在大促后继续浏览和加购，但购买转化尚未完成。",
-      "verify_sql": "SELECT 日期, 类型, SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END) AS 加购人数, SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END) AS 浏览人数, ROUND(SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END)*100.0/NULLIF(SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END),0),2) AS 加购率 FROM mart_daily WHERE 日期 BETWEEN '2019-11-18' AND '2019-11-28' GROUP BY 日期, 类型 ORDER BY 日期, 类型",
-      "expected_if_true": "大促后新客加购率或老客加购率高于大促前对应类型加购率，且大促后加购人数中老客占比可能上升，表明大促后仍有加购行为。"
+      "title": "大促后日均浏览下降但加购率上升，因老客回流且加购意愿强",
+      "reasoning": "大促后日均浏览168161低于基线204263，但加购率15.57%略高，可能因老客占比高且加购意愿强。大促后老客回流，浏览减少但加购行为更集中。",
+      "verify_sql": "SELECT 类型, SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END) * 1.0 / COUNT(DISTINCT 日期) AS 日均浏览, SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END) * 1.0 / NULLIF(SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END), 0) AS 加购率 FROM mart_daily WHERE 日期 BETWEEN '2019-11-08' AND '2019-11-13' GROUP BY 类型 UNION ALL SELECT 类型, SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END) * 1.0 / COUNT(DISTINCT 日期), SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END) * 1.0 / NULLIF(SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END), 0) FROM mart_daily WHERE 日期 BETWEEN '2019-11-18' AND '2019-11-28' GROUP BY 类型",
+      "expected_if_true": "大促后老客日均浏览低于基线老客，但老客加购率高于基线老客；新客日均浏览和加购率变化不大。"
     },
     {
       "id": 4,
-      "title": "预热日成交率骤降是因为用户加购后等待大促当天购买，预热日购买人数被抑制",
-      "reasoning": "预热日成交率-65.6%，整体转化-36.5%，但加购率+84.4%，典型预热期用户加购但不购买，等待大促优惠。",
-      "verify_sql": "SELECT 日期, SUM(CASE WHEN 事件='purchase' THEN 人数 ELSE 0 END) AS 购买人数, SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END) AS 加购人数, ROUND(SUM(CASE WHEN 事件='purchase' THEN 人数 ELSE 0 END)*100.0/NULLIF(SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END),0),2) AS 加购成交率 FROM mart_daily WHERE 日期 IN ('2019-11-14','2019-11-15','2019-11-16','2019-11-17') GROUP BY 日期 ORDER BY 日期",
-      "expected_if_true": "预热日加购成交率显著低于大促前基线（如低于30%），而大促首日（11/15）加购成交率或购买人数明显上升，表明购买延迟到大促日。"
+      "title": "大促后购买人数中老客占比下降，新客购买占比上升",
+      "reasoning": "大促后整体转化率7.89%高于基线7.14%，但若新客购买占比上升且新客转化率低，整体转化率可能被拉低。大促后新客购买增加可能因促销余温。",
+      "verify_sql": "SELECT 类型, SUM(CASE WHEN 事件='purchase' THEN 人数 ELSE 0 END) AS 购买人数 FROM mart_daily WHERE 日期 BETWEEN '2019-11-08' AND '2019-11-13' GROUP BY 类型 UNION ALL SELECT 类型, SUM(CASE WHEN 事件='purchase' THEN 人数 ELSE 0 END) FROM mart_daily WHERE 日期 BETWEEN '2019-11-18' AND '2019-11-28' GROUP BY 类型",
+      "expected_if_true": "大促后新客购买人数占比高于基线，老客购买人数占比低于基线。"
     },
     {
       "id": 5,
-      "title": "大促期间新客占比升高，新客成交率低于老客，拉低整体成交率",
-      "reasoning": "大促成交率-45.3%，可能因为大促吸引大量新客，新客购买决策更谨慎，成交率低于老客，从而拉低整体成交率。",
-      "verify_sql": "SELECT 日期, 类型, SUM(CASE WHEN 事件='purchase' THEN 人数 ELSE 0 END) AS 购买人数, SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END) AS 加购人数, ROUND(SUM(CASE WHEN 事件='purchase' THEN 人数 ELSE 0 END)*100.0/NULLIF(SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END),0),2) AS 成交率 FROM mart_daily WHERE 日期 BETWEEN '2019-11-15' AND '2019-11-17' GROUP BY 日期, 类型 ORDER BY 日期, 类型",
-      "expected_if_true": "大促期间新客成交率显著低于老客成交率（如新客成交率低于30%，老客高于50%），且新客加购人数占比高于大促前新客占比。"
-    },
-    {
-      "id": 6,
-      "title": "大促后成交率下降是因为大促期间透支了部分购买需求，大促后购买人数减少",
-      "reasoning": "大促后成交率-23.8%，可能大促期间集中购买导致后续需求减少，购买人数下降。",
-      "verify_sql": "SELECT 日期, SUM(CASE WHEN 事件='purchase' THEN 人数 ELSE 0 END) AS 购买人数, SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END) AS 浏览人数, ROUND(SUM(CASE WHEN 事件='purchase' THEN 人数 ELSE 0 END)*100.0/NULLIF(SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END),0),2) AS 整体转化率 FROM mart_daily WHERE 日期 BETWEEN '2019-11-18' AND '2019-11-28' GROUP BY 日期 ORDER BY 日期",
-      "expected_if_true": "大促后日均购买人数低于大促前日均购买人数，且大促后整体转化率低于大促前基线（8%），表明购买需求被大促透支。"
+      "title": "大促后加购率上升主要由新客驱动，老客加购率下降",
+      "reasoning": "大促后整体加购率15.57%略高于基线15.06%，可能因新客加购率大幅上升抵消老客下降。大促后新客可能因促销吸引而加购。",
+      "verify_sql": "SELECT 类型, SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END) * 1.0 / NULLIF(SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END), 0) AS 加购率 FROM mart_daily WHERE 日期 BETWEEN '2019-11-08' AND '2019-11-13' GROUP BY 类型 UNION ALL SELECT 类型, SUM(CASE WHEN 事件='cart' THEN 人数 ELSE 0 END) * 1.0 / NULLIF(SUM(CASE WHEN 事件='view' THEN 人数 ELSE 0 END), 0) FROM mart_daily WHERE 日期 BETWEEN '2019-11-18' AND '2019-11-28' GROUP BY 类型",
+      "expected_if_true": "大促后新客加购率显著高于基线新客加购率，老客加购率低于基线老客加购率。"
     }
   ]
 }
